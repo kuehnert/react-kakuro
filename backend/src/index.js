@@ -1,10 +1,10 @@
+// Version: 2026-12-05
 const express = require('express');
 const cors = require('cors');
-require('./db/mongoose');
+require('./db/sqlite');
 const puzzleRouter = require('./routers/puzzle');
 const userRouter = require('./routers/user');
 const log = require('./middleware/log');
-const _ = require('lodash');
 
 const app = express();
 const port = process.env.PORT || 3000;

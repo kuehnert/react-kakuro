@@ -1,113 +1,106 @@
-const mongoose = require('mongoose');
-const validator = require('validator');
+// Version: 2026-12-05
+// User queries (SQLite) with JWT auth tokens and the solved-puzzle list.
+const db = require('../db/sqlite');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const jwt = require('../utils/token');
+const validator = require('validator');
 
-const userSchema = mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-    trim: true,
-    minLength: 5,
-    maxLength: 24,
-  },
-  email: {
-    type: String,
-    unique: true,
-    required: true,
-    trim: true,
-    lowercase: true,
-    validate(value) {
-      if (!validator.isEmail(value)) {
-        throw new Error('E-Mail is invalid');
-      }
-    },
-  },
-  password: {
-    type: String,
-    required: true,
-    trim: true,
-    length: 60,
-    validate(value) {
-      if (value.toLowerCase().includes('password')) {
-        throw new Error('Password too simple!');
-      }
-    },
-  },
-  tokens: [
-    {
-      token: {
-        type: String,
-        required: true,
-      },
-    },
-  ],
-  solved: [String],
-});
-
-userSchema.methods.generateAuthToken = async function () {
-  const user = this;
-  const token = jwt.sign(
-    { _id: user._id.toString() },
-    process.env.TOKEN_SECRET
-  );
-
-  user.tokens = [...user.tokens, { token }];
-  await user.save();
-  return token;
+const rowToUser = row => {
+  const user = {
+    _id: String(row.id),
+    name: row.name,
+    email: row.email,
+    tokens: JSON.parse(row.tokens),
+    solved: JSON.parse(row.solved),
+  };
+  return user;
 };
 
-userSchema.statics.findByCredentials = async (email, password) => {
-  const user = await User.findOne({ email });
+const save = (id, fields) => {
+  const assignments = Object.keys(fields)
+    .map(key => `${key} = @${key}`)
+    .join(', ');
+  db.prepare(`UPDATE users SET ${assignments} WHERE id = @id`).run({
+    id,
+    ...fields,
+  });
+};
 
-  if (!user) {
+const findByCredentials = (email, password) => {
+  const row = db
+    .prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE')
+    .get(String(email).trim().toLowerCase());
+
+  if (!row) {
     throw new Error('Unable to login');
   }
 
-  const isMatch = await bcrypt.compare(password, user.password);
+  const isMatch = bcrypt.compareSync(password, row.password);
   if (!isMatch) {
     throw new Error('Unable to login');
   }
 
-  return user;
+  return rowToUser(row);
 };
 
-// Hash the plain password before saving
-userSchema.pre('save', async function (next) {
-  const user = this;
+const findById = id => {
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(id));
+  return row ? rowToUser(row) : null;
+};
 
-  if (user.isModified('password')) {
-    user.password = await bcrypt.hash(user.password, 8);
+const create = ({ name, email, password }) => {
+  name = String(name).trim();
+  email = String(email).trim().toLowerCase();
+
+  if (name.length < 5 || name.length > 24) {
+    throw new Error('Name must be 5-24 characters');
+  }
+  if (!validator.isEmail(email)) {
+    throw new Error('E-Mail is invalid');
+  }
+  if (password.toLowerCase().includes('password')) {
+    throw new Error('Password too simple!');
   }
 
-  next();
-});
+  const hash = bcrypt.hashSync(password, 8);
+  const info = db
+    .prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
+    .run(name, email, hash);
 
-const User = mongoose.model('user', userSchema);
+  return findById(info.lastInsertRowid);
+};
 
-// const checkAdmin = async () => {
-//   const admin = await User.findOne({ email: 'mk@mister-k.net' });
+const generateAuthToken = user => {
+  const token = jwt.sign({ _id: user._id }, process.env.TOKEN_SECRET);
+  user.tokens.push(token);
+  save(Number(user._id), { tokens: JSON.stringify(user.tokens) });
+  return token;
+};
 
-//   if (!admin) {
-//     const me = new User({
-//       name: 'mk',
-//       email: 'mk@mister-k.net',
-//       password: process.env.DEFAULT_ADMIN_PASSWORD,
-//     });
-//     console.log('admin user not found, creating...');
-//     me.save()
-//       .then(() => {
-//         console.log('admin user created');
-//       })
-//       .catch(error => {
-//         console.error('Error creating admin, exiting: ', error);
-//         process.exit(1);
-//       });
-//   } else {
-//     console.log('admin user found.');
-//   }
-// };
+const removeToken = (user, token) => {
+  if (!user.tokens.includes(token)) {
+    throw new Error('Token not found');
+  }
+  user.tokens = user.tokens.filter(t => t !== token);
+  save(Number(user._id), { tokens: JSON.stringify(user.tokens) });
+};
 
-// checkAdmin();
+const getSolved = user => user.solved;
 
-module.exports = User;
+const addSolved = (user, id) => {
+  if (!user.solved.includes(id)) {
+    user.solved.push(id);
+    save(Number(user._id), { solved: JSON.stringify(user.solved) });
+  }
+  return user.solved;
+};
+
+module.exports = {
+  findByCredentials,
+  findById,
+  create,
+  generateAuthToken,
+  removeToken,
+  getSolved,
+  addSolved,
+};
