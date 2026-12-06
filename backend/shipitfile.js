@@ -1,4 +1,3 @@
-// Version: 2026-12-05
 module.exports = shipit => {
   require('shipit-deploy')(shipit);
   // require('shipit-npm')(shipit);
@@ -24,7 +23,7 @@ module.exports = shipit => {
       },
     },
     production: {
-      servers: 'kuehnert.online',
+      servers: 'kuehnert.it',
       deployTo: '/home/deploy/sites/kakuro-api',
       branch: 'main',
     },
