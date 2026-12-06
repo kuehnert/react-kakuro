@@ -1,7 +1,7 @@
 {
   "name": "kakuro-webapp",
   "version": "1.0.0",
-  "homepage": "https://kakuro.kuehnert.it",
+  "homepage": "https://kakuro.kuehnert.online",
   "private": false,
   "dependencies": {
     "@reduxjs/toolkit": "1.6.1",
@@ -48,7 +48,7 @@
     "clean": "rimraf build/{*,.*}",
     "clear": "rimraf node_modules/{*,.*} build/{*,.*} package-lock.json",
     "predeploy": "npm run clean && env-path -p .env.production npm run build",
-    "deploy": "rsync --archive --partial --compress --delete ./build/ deploy@kuehnert.it:/home/deploy/sites/kakuro-webapp --itemize-changes",
+    "deploy": "rsync --archive --partial --compress --delete ./build/ deploy@kuehnert.online:/home/deploy/sites/kakuro-webapp --itemize-changes",
     "deploy-gh": "gh-pages -d build",
     "start": "react-scripts start",
     "build": "react-scripts build",

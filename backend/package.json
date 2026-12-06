@@ -5,7 +5,6 @@
     "clean": "rimraf dist/*",
     "clear": "rimraf dist/* node_modules/{*,.bin}",
     "deploy": "shipit production deploy",
-    "migrate:mongo": "node -r dotenv/config src/utils/migrate_from_mongo.js",
     "run": "node -r dotenv/config src/index.js",
     "start": "nodemon --ignore \"node_modules/**/*\" -r dotenv/config src/index.js"
   },
@@ -26,7 +25,6 @@
   },
   "devDependencies": {
     "env-path": "1.0.7",
-    "mongodb": "^7.10.0",
     "nodemon": "2.0.7",
     "rimraf": "3.0.2",
     "shipit-cli": "5.3.0",
