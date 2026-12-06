@@ -1,13 +1,14 @@
-const jwt = require('jsonwebtoken');
+// Version: 2026-12-05
+const jwt = require('../utils/token');
 const User = require('../models/user');
 
-const auth = async (req, res, next) => {
+const auth = (req, res, next) => {
   try {
     const token = req.header('Authorization').replace('Bearer ', '');
     const decoded = jwt.verify(token, process.env.TOKEN_SECRET);
-    const user = await User.findOne({ _id: decoded._id, 'tokens.token': token });
+    const user = User.findById(decoded._id);
 
-    if (!user) {
+    if (!user || !user.tokens.includes(token)) {
       throw new Error();
     }
 
